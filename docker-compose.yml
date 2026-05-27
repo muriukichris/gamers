@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+    container_name: gamer_backend
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo
+      - redis
+    volumes:
+      - ./backend/app:/usr/src/app/app
+
+  frontend:
+    build:
+      context: ./frontend
+    dockerfile: Dockerfile
+    container_name: gamer_frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000/api
+    depends_on:
+      - backend
+
+  mongo:
+    image: mongo:7.0
+    container_name: gamer_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - gamer_mongo_data:/data/db
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: gamer_redis
+    ports:
+      - "6379:6379"
+
+  celery:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+    command: celery -A app.tasks.celery_app worker --loglevel=info
+    env_file:
+      - ./backend/.env
+    depends_on:
+      - redis
+      - mongo
+
+volumes:
+  gamer_mongo_data:
